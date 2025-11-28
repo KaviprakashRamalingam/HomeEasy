@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+}
+
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  householdId  String?
+  household    Household? @relation(fields: [householdId], references: [id])
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  
+  uploadedBills Bill[]
+  expensesPaid  Expense[]
+  expenseShares ExpenseShare[]
+  uploadedPhotos Photo[]
+  createdEvents Event[]
+  createdAlerts Alert[]
+}
+
+model Household {
+  id        String   @id @default(uuid())
+  name      String
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  members       User[]
+  orders        Order[]
+  bills         Bill[]
+  expenses      Expense[]
+  subscriptions Subscription[]
+  passwords     PasswordEntry[]
+  albums        Album[]
+  events        Event[]
+  alerts        Alert[]
+}
+
+model Order {
+  id          String   @id @default(uuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id])
+  service     String   // Instacart, DoorDash, Other
+  url         String?
+  total       Float?
+  status      String   @default("pending")
+  notes       String?
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Bill {
+  id          String   @id @default(uuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id])
+  title       String
+  type        String   // utility, rent, purchase, other
+  amount      Float
+  dueDate     DateTime?
+  status      String   @default("unpaid") // paid, unpaid
+  fileUrl     String?
+  uploadedBy  String
+  uploadedUser User    @relation(fields: [uploadedBy], references: [id])
+  isRecurring Boolean  @default(false)
+  provider    String?
+  autopay     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Expense {
+  id          String   @id @default(uuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id])
+  description String
+  amount      Float
+  payerId     String
+  payer       User     @relation(fields: [payerId], references: [id])
+  createdAt   DateTime @default(now())
+  
+  shares      ExpenseShare[]
+}
+
+model ExpenseShare {
+  id        String @id @default(uuid())
+  expenseId String
+  expense   Expense @relation(fields: [expenseId], references: [id])
+  memberId  String
+  member    User   @relation(fields: [memberId], references: [id])
+  amount    Float
+}
+
+model Subscription {
+  id              String   @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id])
+  serviceName     String
+  category        String
+  cost            Float
+  billingPeriod   String   // monthly, yearly
+  nextBillingDate DateTime?
+  active          Boolean  @default(true)
+  source          String   @default("manual") // manual, emailScan
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model PasswordEntry {
+  id                String   @id @default(uuid())
+  householdId       String
+  household         Household @relation(fields: [householdId], references: [id])
+  serviceName       String
+  username          String
+  encryptedPassword String
+  notes             String?
+  updatedAt         DateTime @updatedAt
+}
+
+model Album {
+  id          String   @id @default(uuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id])
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  
+  photos      Photo[]
+}
+
+model Photo {
+  id         String   @id @default(uuid())
+  albumId    String
+  album      Album    @relation(fields: [albumId], references: [id])
+  fileUrl    String
+  caption    String?
+  uploadedBy String
+  uploadedUser User   @relation(fields: [uploadedBy], references: [id])
+  uploadedAt DateTime @default(now())
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id])
+  title       String
+  description String?
+  startDate   DateTime
+  endDate     DateTime?
+  location    String?
+  createdBy   String
+  createdUser User     @relation(fields: [createdBy], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+model Alert {
+  id          String   @id @default(uuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id])
+  title       String
+  message     String
+  category    String   // info, warning, urgent
+  createdBy   String
+  createdUser User     @relation(fields: [createdBy], references: [id])
+  createdAt   DateTime @default(now())
+}
