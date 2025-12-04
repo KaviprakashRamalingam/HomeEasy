@@ -13,7 +13,7 @@ export default function Gallery() {
     const [albums, setAlbums] = useState<Album[]>([]);
     const [isAlbumModalOpen, setIsAlbumModalOpen] = useState(false);
     const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
-    const [selectedAlbumId, setSelectedAlbumId] = useState('');
+    const [_selectedAlbumId, _setSelectedAlbumId] = useState('');
 
     const [albumForm, setAlbumForm] = useState({ name: '', description: '' });
     const [photoForm, setPhotoForm] = useState({ albumId: '', fileUrl: '', caption: '' });

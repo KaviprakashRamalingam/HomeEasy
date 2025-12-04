@@ -57,9 +57,34 @@ export const login = async (req: Request, res: Response) => {
 
         const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '1h' });
 
-        res.json({ token, user: { id: user.id, email: user.email, name: user.name, householdId: user.householdId } });
+        res.json({ token, user: { id: user.id, email: user.email, name: user.name } });
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
+export const googleLogin = async (req: Request, res: Response) => {
+    // This is handled by passport.authenticate in the route
+};
+
+export const googleCallback = async (req: Request, res: Response) => {
+    try {
+        // User is already authenticated by passport middleware
+        const user = req.user as { id: string; email: string; name: string };
+
+        if (!user) {
+            return res.status(401).json({ error: 'Authentication failed' });
+        }
+
+        const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '1h' });
+
+        // Redirect to frontend with token
+        // In a real app, you might use a secure cookie or a temporary code exchange
+        // For simplicity, we'll pass it in the query param
+        res.redirect(`http://localhost:5173/auth/callback?token=${token}&user=${encodeURIComponent(JSON.stringify({ id: user.id, email: user.email, name: user.name }))}`);
+    } catch (error) {
+        console.error('Google callback error:', error);
+        res.redirect('http://localhost:5173/auth?error=GoogleLoginFailed');
     }
 };

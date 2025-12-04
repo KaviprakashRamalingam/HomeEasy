@@ -2,7 +2,8 @@ generator client {
   provider = "prisma-client-js"
 }
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
 }
 
 
@@ -11,14 +12,15 @@ model User {
   email        String    @unique
   name         String
   passwordHash String
-  householdId  String?
-  household    Household? @relation(fields: [householdId], references: [id])
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   
+  households    HouseholdMember[]
+  
   uploadedBills Bill[]
-  expensesPaid  Expense[]
+  // expensesPaid relation removed as it's now handled via ExpenseShare
   expenseShares ExpenseShare[]
+  comments      Comment[]
   uploadedPhotos Photo[]
   createdEvents Event[]
   createdAlerts Alert[]
@@ -31,7 +33,7 @@ model Household {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   
-  members       User[]
+  members       HouseholdMember[]
   orders        Order[]
   bills         Bill[]
   expenses      Expense[]
@@ -40,6 +42,18 @@ model Household {
   albums        Album[]
   events        Event[]
   alerts        Alert[]
+}
+
+model HouseholdMember {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id])
+  role        String    @default("MEMBER") // ADMIN, MEMBER
+  joinedAt    DateTime  @default(now())
+
+  @@unique([userId, householdId])
 }
 
 model Order {
@@ -76,25 +90,51 @@ model Bill {
 }
 
 model Expense {
-  id          String   @id @default(uuid())
-  householdId String
-  household   Household @relation(fields: [householdId], references: [id])
+  id          String      @id @default(uuid())
   description String
   amount      Float
-  payerId     String
-  payer       User     @relation(fields: [payerId], references: [id])
-  createdAt   DateTime @default(now())
+  currency    String      @default("USD")
+  date        DateTime    @default(now())
+  category    String
+  type        String      @default("EXPENSE") // Enum: EXPENSE, SETTLEMENT
+  splitType   String      @default("EQUAL")   // Enum: EQUAL, EXACT, PERCENTAGE
   
+  householdId String
+  household   Household   @relation(fields: [householdId], references: [id])
+  
+  // Removed single paidBy relation, now handled in shares
   shares      ExpenseShare[]
+  comments    Comment[]
+  
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  text      String
+  expenseId String
+  expense   Expense  @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
 }
 
 model ExpenseShare {
-  id        String @id @default(uuid())
+  id        String   @id @default(uuid())
+  owedAmount Float   @default(0)
+  paidAmount Float   @default(0)
+  percentage Float?  // For percentage splits
+  
   expenseId String
-  expense   Expense @relation(fields: [expenseId], references: [id])
-  memberId  String
-  member    User   @relation(fields: [memberId], references: [id])
-  amount    Float
+  expense   Expense  @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  
+  isPaid    Boolean  @default(false) // Tracks if the owed amount is settled (optional, for tracking payments)
+
+  @@unique([expenseId, userId])
 }
 
 model Subscription {

@@ -13,6 +13,9 @@ app.use(helmet());
 app.use(morgan('dev'));
 app.use(express.json());
 
+import passport from './config/passport';
+app.use(passport.initialize());
+
 import authRoutes from './routes/auth.routes';
 import householdRoutes from './routes/household.routes';
 import orderRoutes from './routes/order.routes';

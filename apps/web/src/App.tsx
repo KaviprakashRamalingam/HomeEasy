@@ -1,8 +1,8 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import Auth from './pages/Auth';
+import AuthCallback from './pages/AuthCallback';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 import Orders from './pages/Orders';
@@ -15,24 +15,30 @@ import Gallery from './pages/Gallery';
 import Events from './pages/Events';
 import Alerts from './pages/Alerts';
 
+import GroupSelection from './pages/GroupSelection';
+import GroupSettings from './pages/GroupSettings';
+
 // Protected Route Wrapper
 const ProtectedRoute = () => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, selectedHousehold } = useAuth();
+  const location = useLocation();
 
   if (isLoading) {
     return <div className="flex h-screen items-center justify-center">Loading...</div>;
   }
 
-  return isAuthenticated ? <Outlet /> : <Navigate to="/auth" replace />;
+  if (!isAuthenticated) {
+    return <Navigate to="/auth" replace />;
+  }
+
+  if (!selectedHousehold && location.pathname !== '/expenses') {
+    return <Navigate to="/select-group" replace />;
+  }
+
+  return <Outlet />;
 };
 
-// Placeholder components for other routes
-const Placeholder = ({ title }: { title: string }) => (
-  <div className="bg-white p-12 rounded-xl shadow-sm border border-gray-100 text-center">
-    <h2 className="text-2xl font-bold text-gray-900 mb-2">{title}</h2>
-    <p className="text-gray-500">This module is under construction.</p>
-  </div>
-);
+// Protected Route Wrapper
 
 function App() {
   return (
@@ -40,6 +46,14 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/auth" element={<Auth />} />
+          <Route path="/auth/callback" element={<AuthCallback />} />
+
+          {/* Route for group selection - authenticated but no group selected yet */}
+          <Route path="/select-group" element={
+            <ProtectedRouteWithoutGroupCheck>
+              <GroupSelection />
+            </ProtectedRouteWithoutGroupCheck>
+          } />
 
           <Route element={<ProtectedRoute />}>
             <Route path="/" element={<Layout />}>
@@ -52,7 +66,7 @@ function App() {
               <Route path="gallery" element={<Gallery />} />
               <Route path="events" element={<Events />} />
               <Route path="alerts" element={<Alerts />} />
-              <Route path="settings" element={<Placeholder title="Settings" />} />
+              <Route path="settings" element={<GroupSettings />} />
             </Route>
           </Route>
 
@@ -62,5 +76,17 @@ function App() {
     </AuthProvider>
   );
 }
+
+import React from 'react';
+
+const ProtectedRouteWithoutGroupCheck = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <div className="flex h-screen items-center justify-center">Loading...</div>;
+  }
+
+  return isAuthenticated ? children : <Navigate to="/auth" replace />;
+};
 
 export default App;

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Plus, FileText, Check, X } from 'lucide-react';
+import { Plus, Check } from 'lucide-react';
 
 interface Bill {
     id: string;

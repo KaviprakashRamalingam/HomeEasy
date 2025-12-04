@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
@@ -5,6 +6,23 @@ const prisma = new PrismaClient();
 
 async function main() {
     console.log('Seeding database...');
+
+    // 0. Cleanup
+    await prisma.householdMember.deleteMany();
+    await prisma.expenseShare.deleteMany();
+    await prisma.expense.deleteMany();
+    await prisma.bill.deleteMany();
+    await prisma.order.deleteMany();
+    await prisma.subscription.deleteMany();
+    await prisma.passwordEntry.deleteMany();
+    await prisma.photo.deleteMany();
+    await prisma.album.deleteMany();
+    await prisma.event.deleteMany();
+    await prisma.alert.deleteMany();
+    await prisma.user.deleteMany();
+    await prisma.household.deleteMany();
+
+    console.log('Database cleaned');
 
     // 1. Create Household
     const household = await prisma.household.create({
@@ -23,7 +41,6 @@ async function main() {
             email: 'admin@example.com',
             name: 'John Smith',
             passwordHash,
-            householdId: household.id,
         },
     });
 
@@ -32,15 +49,31 @@ async function main() {
             email: 'jane@example.com',
             name: 'Jane Smith',
             passwordHash,
+        },
+    });
+
+    // 2.1 Link Users to Household
+    await prisma.householdMember.create({
+        data: {
+            userId: admin.id,
             householdId: household.id,
+            role: 'ADMIN',
+        },
+    });
+
+    await prisma.householdMember.create({
+        data: {
+            userId: member.id,
+            householdId: household.id,
+            role: 'MEMBER',
         },
     });
     console.log('Created users:', admin.name, member.name);
 
     // 3. Create Orders
-    await prisma.order.createMany({
-        data: [
-            {
+    await Promise.all([
+        prisma.order.create({
+            data: {
                 householdId: household.id,
                 service: 'Instacart',
                 url: 'https://instacart.com/orders/123',
@@ -48,7 +81,9 @@ async function main() {
                 status: 'completed',
                 createdBy: admin.id,
             },
-            {
+        }),
+        prisma.order.create({
+            data: {
                 householdId: household.id,
                 service: 'Amazon',
                 url: 'https://amazon.com/orders/456',
@@ -56,14 +91,14 @@ async function main() {
                 status: 'pending',
                 createdBy: member.id,
             },
-        ],
-    });
+        }),
+    ]);
     console.log('Created orders');
 
     // 4. Create Bills
-    await prisma.bill.createMany({
-        data: [
-            {
+    await Promise.all([
+        prisma.bill.create({
+            data: {
                 householdId: household.id,
                 title: 'Electric Bill',
                 type: 'utility',
@@ -72,7 +107,9 @@ async function main() {
                 status: 'unpaid',
                 uploadedBy: admin.id,
             },
-            {
+        }),
+        prisma.bill.create({
+            data: {
                 householdId: household.id,
                 title: 'Internet',
                 type: 'internet',
@@ -81,32 +118,44 @@ async function main() {
                 status: 'paid',
                 uploadedBy: admin.id,
             },
-        ],
-    });
+        }),
+    ]);
     console.log('Created bills');
 
     // 5. Create Expenses
-    const expense = await prisma.expense.create({
+    // 5. Create Expenses
+    await prisma.expense.create({
         data: {
             householdId: household.id,
             description: 'Grocery Run',
             amount: 200.00,
-            payerId: admin.id,
+            currency: 'USD',
+            category: 'Food',
+            splitType: 'EQUAL',
+            shares: {
+                create: [
+                    {
+                        userId: admin.id,
+                        paidAmount: 200.00,
+                        owedAmount: 100.00,
+                        isPaid: true
+                    },
+                    {
+                        userId: member.id,
+                        paidAmount: 0,
+                        owedAmount: 100.00,
+                        isPaid: false
+                    }
+                ]
+            }
         },
-    });
-
-    await prisma.expenseShare.createMany({
-        data: [
-            { expenseId: expense.id, memberId: admin.id, amount: 100.00 },
-            { expenseId: expense.id, memberId: member.id, amount: 100.00 },
-        ],
     });
     console.log('Created expenses');
 
     // 6. Create Subscriptions
-    await prisma.subscription.createMany({
-        data: [
-            {
+    await Promise.all([
+        prisma.subscription.create({
+            data: {
                 householdId: household.id,
                 serviceName: 'Netflix',
                 category: 'Entertainment',
@@ -116,7 +165,9 @@ async function main() {
                 active: true,
                 source: 'manual',
             },
-            {
+        }),
+        prisma.subscription.create({
+            data: {
                 householdId: household.id,
                 serviceName: 'Spotify Family',
                 category: 'Entertainment',
@@ -126,8 +177,8 @@ async function main() {
                 active: true,
                 source: 'emailScan',
             },
-        ],
-    });
+        }),
+    ]);
     console.log('Created subscriptions');
 
     // 7. Create Passwords
